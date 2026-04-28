@@ -1,0 +1,162 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: doodle-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: tlc
+      MYSQL_USER: tlc
+      MYSQL_PASSWORD: tlc
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+
+  etherpad:
+    image: etherpad/etherpad:latest
+    container_name: doodle-etherpad
+    restart: unless-stopped
+    environment:
+      AUTHENTICATION_METHOD: apikey
+    ports:
+      - "9001:9001"
+    volumes:
+      - ./api/APIKEY.txt:/opt/etherpad-lite/APIKEY.txt:ro
+
+  mail:
+    image: bytemark/smtp:latest
+    container_name: doodle-mail
+    restart: unless-stopped
+    ports:
+      - "2525:25"
+
+  api:
+    image: maven:3.9.9-eclipse-temurin-17
+    container_name: doodle-api
+    working_dir: /workspace
+    restart: unless-stopped
+    depends_on:
+      - db
+      - etherpad
+      - mail
+    command: >-
+      ./mvnw -Dquarkus.http.host=0.0.0.0 quarkus:dev
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:mysql://db:3306/tlc?useUnicode=true&serverTimezone=Europe/Paris
+      QUARKUS_DATASOURCE_USERNAME: tlc
+      QUARKUS_DATASOURCE_PASSWORD: tlc
+      QUARKUS_MAILER_HOST: mail
+      QUARKUS_MAILER_PORT: "25"
+      DOODLE_INTERNALPADURL: http://etherpad:9001/
+      DOODLE_EXTERNALPADURL: http://localhost:9001/
+      DOODLE_USEPAD: "true"
+      DOODLE_TMPFOLDER: /tmp/excelFiles
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./api:/workspace
+      - maven_repo:/root/.m2
+
+  front:
+    image: node:20
+    container_name: doodle-front
+    working_dir: /app
+    restart: unless-stopped
+    depends_on:
+      - api
+    command: >-
+      sh -c "npm install && npm start -- --host 0.0.0.0 --port 4200 --proxy-config proxy.docker.conf.json"
+    ports:
+      - "4200:4200"
+    volumes:
+      - ./front:/app
+      - front_node_modules:/app/node_modules
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: doodle-node-exporter
+    restart: unless-stopped
+    command:
+      - --path.rootfs=/host
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($|/)
+    volumes:
+      - /:/host:ro,rslave
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: doodle-cadvisor
+    restart: unless-stopped
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+
+  mysqld-exporter:
+    image: prom/mysqld-exporter:v0.15.1
+    container_name: doodle-mysqld-exporter
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      DATA_SOURCE_NAME: root:root@(db:3306)/
+
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: doodle-blackbox-exporter
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/blackbox_exporter/config.yml
+    volumes:
+      - ./monitoring/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: doodle-prometheus
+    restart: unless-stopped
+    depends_on:
+      - api
+      - node-exporter
+      - cadvisor
+      - mysqld-exporter
+      - blackbox-exporter
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.wal-compression
+      - --query.timeout=2m
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus-rules.yml:/etc/prometheus/prometheus-rules.yml:ro
+      - prometheus_data:/prometheus
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: doodle-grafana
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_METRICS_ENABLED: "true"
+      GF_METRICS_DISABLE_TOTAL_STATS: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/json/doodlestudent-observability.json
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+
+volumes:
+  db_data:
+  maven_repo:
+  front_node_modules:
+  prometheus_data:
+  grafana_data:
