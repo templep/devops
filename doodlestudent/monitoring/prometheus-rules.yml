@@ -1,0 +1,109 @@
+groups:
+  - name: doodle-availability
+    interval: 30s
+    rules:
+      - record: doodle:job_up:ratio
+        expr: avg by (job) (up)
+
+      - alert: DoodleServiceDown
+        expr: up{job=~"doodle-api|mysql-exporter|node-exporter|cadvisor|prometheus|grafana"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.job }} indisponible"
+          description: "Prometheus n'arrive plus a scrapper {{ $labels.job }} sur {{ $labels.instance }} depuis 2 minutes."
+
+      - alert: DoodleHttpEndpointDown
+        expr: probe_success{job="blackbox-http"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Endpoint HTTP indisponible: {{ $labels.instance }}"
+          description: "La sonde Blackbox HTTP echoue depuis 2 minutes."
+
+      - alert: DoodleTcpEndpointDown
+        expr: probe_success{job="blackbox-tcp"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Endpoint TCP indisponible: {{ $labels.instance }}"
+          description: "La sonde Blackbox TCP echoue depuis 2 minutes."
+
+      - alert: DoodleContainerRestarted
+        expr: changes(container_start_time_seconds{container_label_com_docker_compose_service=~"api|front|db|etherpad|mail"}[15m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redemarrage detecte sur {{ $labels.container_label_com_docker_compose_service }}"
+          description: "Le conteneur s'est relance au moins une fois durant les 15 dernieres minutes."
+
+  - name: doodle-capacity
+    interval: 1m
+    rules:
+      - record: node:cpu_usage:ratio
+        expr: 1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))
+
+      - record: node:memory_usage:ratio
+        expr: 1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)
+
+      - alert: NodeHighCpuUsage
+        expr: node:cpu_usage:ratio > 0.85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU hote elevee sur {{ $labels.instance }}"
+          description: "L'utilisation CPU depasse 85% depuis 10 minutes."
+
+      - alert: NodeHighMemoryUsage
+        expr: node:memory_usage:ratio > 0.90
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memoire hote elevee sur {{ $labels.instance }}"
+          description: "L'utilisation memoire depasse 90% depuis 10 minutes."
+
+  - name: doodle-database
+    interval: 1m
+    rules:
+      - alert: MysqlTooManyConnections
+        expr: mysql_global_status_threads_connected / mysql_global_variables_max_connections > 0.80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MySQL proche de saturation"
+          description: "Le nombre de connexions MySQL depasse 80% de max_connections."
+
+      - alert: MysqlSlowQueriesDetected
+        expr: rate(mysql_global_status_slow_queries[5m]) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Requetes lentes detectees"
+          description: "Des requetes lentes sont observees sur la base depuis 10 minutes."
+
+  - name: doodle-api-probe
+    interval: 30s
+    rules:
+      - record: doodle:api_probe_latency_seconds:p95
+        expr: |
+          quantile_over_time(
+            0.95,
+            probe_duration_seconds{job="blackbox-http", instance="http://api:8080/q/metrics"}[10m]
+          )
+
+      - alert: DoodleApiLatencyHigh
+        expr: doodle:api_probe_latency_seconds:p95 > 0.75
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latence API elevee"
+          description: "La latence p95 de la sonde API depasse 750ms depuis 10 minutes."
