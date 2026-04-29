@@ -1,0 +1,15 @@
+# Global local environment and secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Potential secret artifacts
+**/APIKEY.txt
+
+# Build artifacts
+**/target/
+**/node_modules/
+**/dist/

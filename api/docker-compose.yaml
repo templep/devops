@@ -1,0 +1,27 @@
+version: "3.8"
+services:
+  db:
+    image: mysql
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      - MYSQL_DATABASE=${MYSQL_DATABASE:-tlc}
+      - MYSQL_USER=${MYSQL_USER:-tlc}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+  etherpad:
+    image: etherpad/etherpad
+    ports:
+      - "9001:9001"
+    environment:
+      AUTHENTICATION_METHOD: "apikey"
+    volumes:
+      - ${ETHERPAD_APIKEY_FILE:-./APIKEY.txt.local}:/opt/etherpad-lite/APIKEY.txt:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+  mail:
+    image: bytemark/smtp
+    restart: always
+    ports:
+      - "2525:25"

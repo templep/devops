@@ -1,0 +1,87 @@
+services:
+  db:
+    image: mysql:8.0.41
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-tlc}
+      MYSQL_USER: ${MYSQL_USER:-tlc}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u$${MYSQL_USER}", "-p$${MYSQL_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  etherpad:
+    image: etherpad/etherpad:2.2.7
+    restart: unless-stopped
+    environment:
+      AUTHENTICATION_METHOD: apikey
+    volumes:
+      - ${ETHERPAD_APIKEY_FILE:-./api/APIKEY.txt.local}:/opt/etherpad-lite/APIKEY.txt:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  mail:
+    image: bytemark/smtp
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      etherpad:
+        condition: service_started
+      mail:
+        condition: service_started
+    environment:
+      QUARKUS_HTTP_HOST: 0.0.0.0
+      QUARKUS_DATASOURCE_DB_KIND: mysql
+      QUARKUS_DATASOURCE_USERNAME: ${MYSQL_USER:-tlc}
+      QUARKUS_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:mysql://db:3306/${MYSQL_DATABASE:-tlc}?useUnicode=true&serverTimezone=Europe/Paris
+      DOODLE_USEPAD: "true"
+      DOODLE_INTERNALPADURL: http://etherpad:9001/
+      DOODLE_EXTERNALPADURL: http://localhost:4200/pad/
+      DOODLE_PADAPIKEY: ${DOODLE_PADAPIKEY:?Set DOODLE_PADAPIKEY in .env}
+      DOODLE_ORGANIZERMAIL: ${DOODLE_ORGANIZERMAIL:-noreply@example.com}
+      QUARKUS_MAILER_HOST: mail
+      QUARKUS_MAILER_PORT: "25"
+    ports:
+      - "8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  front:
+    build:
+      context: ./front
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    ports:
+      - "4200:8080"
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  mysql_data:

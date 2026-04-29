@@ -1,0 +1,16 @@
+.git
+.gitignore
+.github
+.env
+.env.*
+!.env.example
+APIKEY.txt
+APIKEY.txt.local
+target
+node_modules
+*.log
+*.tmp
+README.md
+Dockerfile
+docker-compose.yaml
+
