@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+set -eu
+
+if [ "${SKIP_GITLEAKS:-0}" = "1" ]; then
+  echo "[pre-push] SKIP_GITLEAKS=1 set, skipping secret scan"
+  exit 0
+fi
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "[pre-push] gitleaks is required. Install it and retry."
+  echo "[pre-push] https://github.com/gitleaks/gitleaks"
+  exit 1
+fi
+
+echo "[pre-push] Running gitleaks on repository history..."
+gitleaks git --redact --exit-code 1

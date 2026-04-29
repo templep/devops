@@ -19,3 +19,7 @@ Students have to choose a system with micro-services to apply some DevOps relate
 if they cannot think of such system/project, they can go to the [doodle](https://github.com/barais/doodlestudent) github page and use it.
 You can also find a "detailled" pull request to launch the application on "dev mode".
 This is the kind of pull requests that is expected to be __sent on THIS repo__ for the evaluation of your technical realisation
+
+## PR
+
+The PR cahnges are detailled in [CHANGELOG.md](./CHANGELOG.md).

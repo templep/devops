@@ -1,0 +1,14 @@
+.git
+.gitignore
+.github
+.env
+.env.*
+!.env.example
+node_modules
+dist
+coverage
+*.log
+*.tmp
+README.md
+Dockerfile
+nginx.conf

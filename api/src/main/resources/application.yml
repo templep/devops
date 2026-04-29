@@ -1,0 +1,50 @@
+doodle:
+  usepad: true
+  internalPadUrl: ${DOODLE_INTERNALPADURL:http://localhost:9001/}
+  externalPadUrl: ${DOODLE_EXTERNALPADURL:http://localhost:4200/pad/}
+  padApiKey: ${DOODLE_PADAPIKEY:change-me}
+  organizermail: ${DOODLE_ORGANIZERMAIL:noreply@example.com}
+  tmpfolder: "/tmp/excelFiles"
+quarkus:
+  datasource:
+    db-kind: mysql
+    username: ${QUARKUS_DATASOURCE_USERNAME:tlc}
+    password: ${QUARKUS_DATASOURCE_PASSWORD:change-me}
+    jdbc:
+      url: ${QUARKUS_DATASOURCE_JDBC_URL:jdbc:mysql://localhost:3306/tlc?useUnicode=true&serverTimezone=Europe/Paris}
+      driver: com.mysql.cj.jdbc.Driver
+  hibernate-orm:
+    validate-in-dev-mode: false
+#  flyway:
+#    migrate-at-start: true
+#    baseline-on-migrate: true
+    database:
+      generation: update
+      globally-quoted-identifiers: true
+  mailer:
+    from: test@quarkus.io
+#    host: smtp.sendgrid.net
+    host: localhost
+    port: 2525
+#    port: 465
+#    ssl: true
+
+#    username: ""
+#    password: ""
+    mock: false
+
+"%prod":
+  doodle:
+    internalPadUrl: ${DOODLE_INTERNALPADURL}
+    externalPadUrl: ${DOODLE_EXTERNALPADURL}
+    padApiKey: ${DOODLE_PADAPIKEY}
+    organizermail: ${DOODLE_ORGANIZERMAIL}
+  quarkus:
+    datasource:
+      username: ${QUARKUS_DATASOURCE_USERNAME}
+      password: ${QUARKUS_DATASOURCE_PASSWORD}
+      jdbc:
+        url: ${QUARKUS_DATASOURCE_JDBC_URL}
+    mailer:
+      host: ${QUARKUS_MAILER_HOST}
+      port: ${QUARKUS_MAILER_PORT}

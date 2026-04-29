@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+set -eu
+
+if [ "${SKIP_GITLEAKS:-0}" = "1" ]; then
+  echo "[pre-commit] SKIP_GITLEAKS=1 set, skipping secret scan"
+  exit 0
+fi
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "[pre-commit] gitleaks is required. Install it and retry."
+  echo "[pre-commit] https://github.com/gitleaks/gitleaks"
+  exit 1
+fi
+
+echo "[pre-commit] Running gitleaks on staged changes..."
+gitleaks git --staged --redact --exit-code 1
