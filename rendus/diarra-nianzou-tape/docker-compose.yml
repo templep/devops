@@ -1,0 +1,199 @@
+networks:
+  doodle-net:
+    driver: bridge
+
+volumes:
+  mysql-data:
+  prometheus-data:
+  grafana-data:
+  loki-data:
+
+services:
+
+  # INFRASTRUCTURE
+
+  db:
+    image: mysql:8.0
+    container_name: doodle-db
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: tlc
+      MYSQL_USER: tlc
+      MYSQL_PASSWORD: tlc
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - doodle-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-utlc", "-ptlc"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  etherpad:
+    image: etherpad/etherpad
+    container_name: doodle-etherpad
+    ports:
+      - "9001:9001"
+    environment:
+      AUTHENTICATION_METHOD: "apikey"
+    volumes:
+      - ./api/APIKEY.txt:/opt/etherpad-lite/APIKEY.txt:ro
+    networks:
+      - doodle-net
+
+  mail:
+    image: bytemark/smtp
+    container_name: doodle-mail
+    restart: always
+    ports:
+      - "2525:25"
+    networks:
+      - doodle-net
+
+  # APPLICATION
+
+  api:
+    build:
+      context: ./api
+      dockerfile: src/main/docker/Dockerfile.jvm
+    container_name: doodle-api
+    ports:
+      - "8080:8080"
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: "jdbc:mysql://db:3306/tlc?useUnicode=true&serverTimezone=Europe/Paris"
+      QUARKUS_DATASOURCE_USERNAME: tlc
+      QUARKUS_DATASOURCE_PASSWORD: tlc
+      QUARKUS_HIBERNATE_ORM_DATABASE_GENERATION: update
+      QUARKUS_MAILER_HOST: mail
+      QUARKUS_MAILER_PORT: 25
+      QUARKUS_MAILER_MOCK: "false"
+      DOODLE_USEPAD: "true"
+      DOODLE_INTERNALPADURL: "http://etherpad:9001/"
+      DOODLE_EXTERNALPADURL: "http://localhost:9001/"
+      DOODLE_PADAPIKEY: "19d89ca52bc0fa4f19d6325464d9d7a032649b9fa68c111514627081e2784b4a"
+      DOODLE_ORGANIZERMAIL: "admin@doodle.local"
+      # ── Tracing Jaeger ──
+      QUARKUS_JAEGER_ENDPOINT: "http://jaeger:14268/api/traces"
+      QUARKUS_JAEGER_SERVICE_NAME: "doodle-api"
+      QUARKUS_JAEGER_SAMPLER_TYPE: "const"
+      QUARKUS_JAEGER_SAMPLER_PARAM: "1"
+      # ── Métriques pool DB (Agroal) ──
+      QUARKUS_DATASOURCE_METRICS_ENABLED: "true"
+      QUARKUS_MICROMETER_BINDER_DATASOURCE_ENABLED: "true"
+      # ── Histogramme HTTP (P95) ──
+      QUARKUS_MICROMETER_BINDER_HTTP_SERVER_HISTOGRAM: "true"
+      # ── Logging JSON (Loki) ──
+      QUARKUS_LOG_CONSOLE_JSON: "true"
+      QUARKUS_LOG_CONSOLE_JSON_PRETTY_PRINT: "false"
+    labels:
+      logging: "promtail"
+      app: "doodle-api"
+    depends_on:
+      db:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+    networks:
+      - doodle-net
+    restart: on-failure
+
+  front:
+    build:
+      context: ./front
+      dockerfile: Dockerfile
+    container_name: doodle-front
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+    networks:
+      - doodle-net
+    restart: on-failure
+
+  # MÉTRIQUES
+
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: doodle-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=15d"
+    networks:
+      - doodle-net
+    restart: unless-stopped
+
+  # LOGS
+
+  loki:
+    image: grafana/loki:2.9.0
+    container_name: doodle-loki
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki-data:/loki
+    command: -config.file=/etc/loki/loki-config.yml
+    networks:
+      - doodle-net
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:2.9.0
+    container_name: doodle-promtail
+    volumes:
+      - ./monitoring/promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    command: -config.file=/etc/promtail/promtail-config.yml
+    depends_on:
+      - loki
+    networks:
+      - doodle-net
+    restart: unless-stopped
+
+  # TRACES
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.49
+    container_name: doodle-jaeger
+    ports:
+      - "16686:16686"
+      - "14268:14268"
+      - "6831:6831/udp"
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    networks:
+      - doodle-net
+    restart: unless-stopped
+
+  # VISUALISATION
+
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: doodle-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: doodle123
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+      - loki
+      - jaeger
+    networks:
+      - doodle-net
+    restart: unless-stopped

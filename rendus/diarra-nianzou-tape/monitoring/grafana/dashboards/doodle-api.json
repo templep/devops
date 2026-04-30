@@ -1,0 +1,120 @@
+{
+  "title": "Doodle API",
+  "uid": "doodle-api",
+  "schemaVersion": 36,
+  "version": 2,
+  "refresh": "10s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Taux de requêtes HTTP (req/s)",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "rate(http_server_requests_seconds_count{job=\"doodle-api\"}[1m])",
+          "legendFormat": "{{method}} {{uri}} {{status}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Latence P95 (ms)",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{job=\"doodle-api\"}[2m])) by (le, uri)) * 1000",
+          "legendFormat": "P95 {{uri}}"
+        },
+        {
+          "expr": "rate(http_server_requests_seconds_sum{job=\"doodle-api\"}[2m]) / rate(http_server_requests_seconds_count{job=\"doodle-api\"}[2m]) * 1000",
+          "legendFormat": "Avg {{uri}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Erreurs HTTP (4xx / 5xx)",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "rate(http_server_requests_seconds_count{job=\"doodle-api\", status=~\"4..|5..\"}[1m])",
+          "legendFormat": "Erreurs {{status}} {{uri}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "JVM — Heap Memory (MB)",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "jvm_memory_used_bytes{job=\"doodle-api\", area=\"heap\"} / 1024 / 1024",
+          "legendFormat": "Heap Used (MB)"
+        },
+        {
+          "expr": "jvm_memory_max_bytes{job=\"doodle-api\", area=\"heap\"} / 1024 / 1024",
+          "legendFormat": "Heap Max (MB)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Threads JVM actifs",
+      "type": "stat",
+      "gridPos": { "x": 0, "y": 16, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "jvm_threads_live_threads{job=\"doodle-api\"}",
+          "legendFormat": "Threads"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Activité DB — Endpoints /api/polls (req/s & latence moy.)",
+      "type": "timeseries",
+      "gridPos": { "x": 6, "y": 16, "w": 18, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(http_server_requests_seconds_count{job=\"doodle-api\", uri=~\"/api/polls.*\"}[1m])) by (method, status)",
+          "legendFormat": "{{method}} {{status}} req/s"
+        },
+        {
+          "expr": "sum(rate(http_server_requests_seconds_sum{job=\"doodle-api\", uri=~\"/api/polls.*\"}[1m])) / sum(rate(http_server_requests_seconds_count{job=\"doodle-api\", uri=~\"/api/polls.*\"}[1m])) * 1000",
+          "legendFormat": "Latence moy. DB (ms)"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Logs en temps réel (Loki)",
+      "type": "logs",
+      "gridPos": { "x": 0, "y": 20, "w": 24, "h": 10 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "options": {
+        "showTime": true,
+        "showLabels": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "loki" },
+          "expr": "{service=\"doodle-api\"}",
+          "legendFormat": ""
+        }
+      ]
+    }
+  ]
+}
