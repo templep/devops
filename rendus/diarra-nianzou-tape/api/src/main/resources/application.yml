@@ -1,0 +1,81 @@
+doodle:
+  usepad: true
+  internalPadUrl: "http://etherpad:9001/"
+  externalPadUrl: "http://localhost:9001/"
+  padApiKey: "19d89ca52bc0fa4f19d6325464d9d7a032649b9fa68c111514627081e2784b4a"
+  organizermail: "admin@doodle.local"
+  tmpfolder: "/tmp/excelFiles"
+
+quarkus:
+  datasource:
+    db-kind: mysql
+    username: tlc
+    password: tlc
+    jdbc:
+      url: jdbc:mysql://localhost:3306/tlc?useUnicode=true&serverTimezone=Europe/Paris
+      driver: com.mysql.cj.jdbc.Driver
+    metrics:
+      enabled: true
+  hibernate-orm:
+    validate-in-dev-mode: false
+    database:
+      generation: update
+      globally-quoted-identifiers: true
+    metrics:
+      enabled: true
+
+  # ── MÉTRIQUES ────────────────────────
+  micrometer:
+    export:
+      prometheus:
+        enabled: true
+        path: /q/metrics
+    binder:
+      http-server:
+        histogram: true
+        percentiles: "0.5,0.95,0.99"
+      datasource:
+        enabled: true
+
+  # ── LOGGING ──────────────────────────────────────
+  log:
+    console:
+      json: true
+      json.pretty-print: false
+      json.exception-output-type: formatted
+    level: INFO
+    category:
+      "fr.istic.tlc":
+        level: DEBUG
+      "io.quarkus":
+        level: INFO
+
+  # ── TRACING (Jaeger via OpenTracing) ─────────────
+  jaeger:
+    service-name: doodle-api
+    endpoint: http://localhost:14268/api/traces
+    sampler-type: const
+    sampler-param: "1"
+    log-spans: true
+    reporter-log-spans: true
+
+  # ── MÉTRIQUES (SmallRye / Prometheus) ────────────
+  smallrye-metrics:
+    path: /q/metrics
+
+  # ── HEALTH CHECKS ────────────────────────────────
+  smallrye-health:
+    root-path: /q/health
+    liveness-path: /q/health/live
+    readiness-path: /q/health/ready
+
+  # ── OPENAPI ──────────────────────────────────────
+  swagger-ui:
+    always-include: true
+    path: /q/swagger-ui
+
+  mailer:
+    from: test@quarkus.io
+    host: localhost
+    port: 2525
+    mock: false
