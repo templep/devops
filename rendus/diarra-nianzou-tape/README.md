@@ -11,6 +11,17 @@
 
 ---
 
+## Dépôt du projet (code + monitoring)
+
+**https://github.com/EmmanuelNianzou/diarra-nianzou-tape**
+
+```bash
+git clone https://github.com/EmmanuelNianzou/diarra-nianzou-tape.git
+cd diarra-nianzou-tape
+docker compose up --build -d
+./load-test.sh   # génère du trafic pour voir Grafana s'animer
+```
+
 ## Table des matières
 
 1. [Contexte et objectifs](#1-contexte-et-objectifs)
@@ -182,8 +193,8 @@ doodlestudent/
 ### Étape 1 — Cloner le dépôt
 
 ```bash
-git clone https://github.com/selabs-ur1/doodle.git doodlestudent
-cd doodlestudent
+git clone https://github.com/EmmanuelNianzou/diarra-nianzou-tape.git
+cd diarra-nianzou-tape
 ```
 
 > Si vous avez déjà le dépôt en local, il suffit de `cd` dans le dossier.
