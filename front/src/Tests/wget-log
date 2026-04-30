@@ -1,0 +1,16 @@
+--2026-04-08 13:27:49--  https://download.mozilla.org/?product=firefox-latest-ssl
+Résolution de download.mozilla.org (download.mozilla.org)… 34.36.14.59
+Connexion à download.mozilla.org (download.mozilla.org)|34.36.14.59|:443… connecté.
+requête HTTP transmise, en attente de la réponse… 302 Found
+Emplacement : https://download-installer.cdn.mozilla.net/pub/firefox/releases/149.0.2/win32/en-US/Firefox%20Setup%20149.0.2.exe [suivant]
+--2026-04-08 13:27:49--  https://download-installer.cdn.mozilla.net/pub/firefox/releases/149.0.2/win32/en-US/Firefox%20Setup%20149.0.2.exe
+Résolution de download-installer.cdn.mozilla.net (download-installer.cdn.mozilla.net)… 151.101.63.19, 2a04:4e42:f::787
+Connexion à download-installer.cdn.mozilla.net (download-installer.cdn.mozilla.net)|151.101.63.19|:443… connecté.
+requête HTTP transmise, en attente de la réponse… 200 OK
+Taille : 76039936 (73M) [application/x-msdos-program]
+Enregistre : ‘index.html?product=firefox-latest-ssl’
+
+          index.htm   0%[                   ]       0  --.-KB/s                        index.html   1%[                   ]   1,15M  5,68MB/s                       index.html?   6%[>                  ]   4,49M  11,1MB/s                      index.html?p  11%[=>                 ]   8,06M  13,3MB/s                     index.html?pr  15%[=>                 ]  11,44M  14,2MB/s                    index.html?pro  20%[==>                ]  14,64M  14,6MB/s                   index.html?prod  23%[===>               ]  16,84M  13,5MB/s                  index.html?produ  29%[====>              ]  21,59M  15,0MB/s                 index.html?produc  33%[=====>             ]  24,52M  14,9MB/s                index.html?product  36%[=====>             ]  26,69M  14,5MB/s               index.html?product=  39%[======>            ]  28,71M  14,0MB/s               ndex.html?product=f  42%[=======>           ]  30,67M  13,6MB/s               dex.html?product=fi  44%[=======>           ]  32,58M  13,2MB/s               ex.html?product=fir  47%[========>          ]  34,70M  13,0MB/s               x.html?product=fire  52%[========>          ]  37,89M  13,2MB/s               .html?product=firef  57%[=========>         ]  41,44M  13,5MB/s    tps 2s     html?product=firefo  61%[==========>        ]  44,86M  14,1MB/s    tps 2s     tml?product=firefox  66%[===========>       ]  48,10M  14,3MB/s    tps 2s     ml?product=firefox-  70%[============>      ]  51,41M  14,3MB/s    tps 2s     l?product=firefox-l  74%[=============>     ]  54,03M  13,9MB/s    tps 2s     ?product=firefox-la  78%[=============>     ]  56,82M  13,8MB/s    tps 1s     product=firefox-lat  81%[==============>    ]  59,42M  13,6MB/s    tps 1s     roduct=firefox-late  85%[===============>   ]  62,02M  13,4MB/s    tps 1s     oduct=firefox-lates  89%[================>  ]  65,21M  13,4MB/s    tps 1s     duct=firefox-latest  93%[================>  ]  67,92M  13,4MB/s    tps 1s     uct=firefox-latest-  97%[=================> ]  70,78M  13,8MB/s    tps 0s     index.html?product= 100%[==================>]  72,52M  13,9MB/s    ds 5,2s    
+
+2026-04-08 13:27:54 (14,0 MB/s) - ‘index.html?product=firefox-latest-ssl’ enregistré [76039936/76039936]
+

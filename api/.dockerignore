@@ -1,0 +1,13 @@
+target
+.git
+.gitignore
+.idea
+*.swp
+*.swo
+*~
+.DS_Store
+.env
+.env.local
+.vscode
+*.log
+.maven

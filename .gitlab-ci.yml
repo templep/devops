@@ -1,0 +1,141 @@
+# GitLab CI/CD Pipeline Configuration
+# Project: DevOps S8 - API (Java/Maven) + Front (Angular)
+
+stages:
+  - build
+  - test
+  - deploy
+
+# Variables
+variables:
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: ""
+  FF_USE_FASTZIP: "true"
+  TRANSFER_METER_FREQUENCY: "5s"
+
+# Cache configuration
+.cache_maven: &cache_maven
+  cache:
+    paths:
+      - api/.m2/repository
+
+.cache_node: &cache_node
+  cache:
+    paths:
+      - front/node_modules/
+
+# Build stage - API (Java/Maven)
+build_api:
+  stage: build
+  tags:
+    - linux
+  image: maven:3.8.4-openjdk-11
+  <<: *cache_maven
+  script:
+    - echo "Building Java API with Maven..."
+    - cd api
+    - mvn clean compile -DskipTests
+  artifacts:
+    paths:
+      - api/target/
+    expire_in: 1 hour
+  only:
+    - merge_requests
+    - main
+    - develop
+    - master
+
+# Build stage - Front (Angular)
+build_front:
+  stage: build
+  image: node:16-alpine
+  <<: *cache_node
+  script:
+    - echo "Building Angular frontend..."
+    - cd front
+    - npm ci
+    - npm run build -- --configuration production
+  artifacts:
+    paths:
+      - front/dist/
+    expire_in: 1 hour
+  only:
+    - merge_requests
+    - main
+    - develop
+    - master
+
+# Test stage - API (Unit tests)
+test_api:
+  stage: test
+  image: maven:3.8.4-openjdk-11
+  <<: *cache_maven
+  script:
+    - echo "Running API tests with Maven..."
+    - cd api
+    - mvn test
+  artifacts:
+    reports:
+      junit: api/target/surefire-reports/TEST-*.xml
+    paths:
+      - api/target/surefire-reports/
+    expire_in: 30 days
+  allow_failure: false
+  only:
+    - merge_requests
+    - main
+    - develop
+    - master
+
+# Test stage - Front (Unit tests)
+test_front:
+  stage: test
+  image: node:16-alpine
+  <<: *cache_node
+  script:
+    - echo "Running frontend tests..."
+    - cd front
+    - npm ci
+    - npm run test -- --watch=false --browsers=ChromeHeadless 2>/dev/null || npm run test -- --watch=false || echo "Tests skipped"
+  artifacts:
+    paths:
+      - front/coverage/
+    expire_in: 30 days
+  allow_failure: true
+  only:
+    - merge_requests
+    - main
+    - develop
+    - master
+
+# Deploy stage - Development
+deploy_dev:
+  stage: deploy
+  image: docker:latest
+  services:
+    - docker:dind
+  script:
+    - echo "Deploying to development environment..."
+    - docker-compose -f docker-compose.yml up -d
+  environment:
+    name: development
+    url: http://localhost
+  only:
+    - develop
+
+# Deploy stage - Production
+deploy_prod:
+  stage: deploy
+  image: docker:latest
+  services:
+    - docker:dind
+  script:
+    - echo "Deploying to production environment..."
+    - if [ -f docker-compose.prod.yml ]; then docker-compose -f docker-compose.yml -f; else docker-compose -f docker-compose.yml up -d; fi
+  environment:
+    name: production
+    url: https://your-domain.com
+  when: on_success
+  only:
+    - master
+

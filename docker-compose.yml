@@ -1,0 +1,109 @@
+services:
+  # Database
+  db:
+    image: mysql:9
+    container_name: doodle-db
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=tlc
+      - MYSQL_USER=tlc
+      - MYSQL_PASSWORD=tlc
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  # Etherpad service
+  etherpad:
+    image: etherpad/etherpad
+    container_name: doodle-etherpad
+    ports:
+      - "9001:9001"
+    environment:
+      - AUTHENTICATION_METHOD=apikey
+    volumes:
+      - ./api/APIKEY.txt:/opt/etherpad-lite/APIKEY.txt
+    depends_on:
+      - db
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9001/health"]
+      timeout: 10s
+      retries: 5
+
+  # Mail service
+  mail:
+    image: bytemark/smtp
+    container_name: doodle-mail
+    restart: always
+    ports:
+      - "2525:25"
+
+  # SonarQube service
+  sonarqube:
+    image: sonarqube:community
+    container_name: doodle-sonarqube
+    ports:
+      - "9000:9000"
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/api/system/health"]
+      timeout: 10s
+      retries: 30
+
+  # Backend API
+  backend:
+    build:
+      context: ./api
+      dockerfile: ./Dockerfile
+    container_name: doodle-backend
+    ports:
+      - "8080:8080"
+    environment:
+      - QUARKUS_DATASOURCE_JDBC_URL=jdbc:mysql://db:3306/tlc?useUnicode=true&serverTimezone=Europe/Paris
+      - QUARKUS_DATASOURCE_USERNAME=tlc
+      - QUARKUS_DATASOURCE_PASSWORD=tlc
+      - DOODLE_INTERNALPADURL=http://etherpad:9001/
+      - DOODLE_EXTERNALPADURL=http://localhost:9001/
+      - DOODLE_PADAPIKEY=19d89ca52bc0fa4f19d6325464d9d7a032649b9fa68c111514627081e2784b4a
+    depends_on:
+      db:
+        condition: service_healthy
+      etherpad:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      timeout: 10s
+      retries: 5
+
+  # Frontend
+  frontend:
+    build:
+      context: ./front
+      dockerfile: Dockerfile
+    container_name: doodle-frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - backend
+    healthcheck:
+      test:
+        ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/"]
+      timeout: 10s
+      retries: 5
+
+volumes:
+  db_data:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:
+
+networks:
+  default:
+    name: doodle-network
