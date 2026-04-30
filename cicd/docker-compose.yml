@@ -1,0 +1,53 @@
+
+services:
+  db:
+    image: mysql
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=tlc
+      - MYSQL_USER=tlc
+      - MYSQL_PASSWORD=tlc
+    volumes:
+      - db_data:/var/lib/mysql
+  
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - QUARKUS_DATASOURCE_USERNAME=tlc
+      - QUARKUS_DATASOURCE_PASSWORD=tlc
+      - QUARKUS_DATASOURCE_JDBC_URL=jdbc:mysql://db:3306/tlc
+    depends_on:
+      - db
+
+  front:
+    build:
+      context: ./front
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+
+  etherpad:
+    image: etherpad/etherpad
+    ports:
+      - "9001:9001"
+    environment:
+      AUTHENTICATION_METHOD: "apikey"
+    volumes:
+      - ./api/APIKEY.txt:/opt/etherpad-lite/APIKEY.txt:ro
+
+  mail:
+    image: bytemark/smtp
+    restart: always
+    ports:
+      - "1025:25"
+
+volumes:
+  db_data:
