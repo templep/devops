@@ -1,0 +1,114 @@
+version: "3.8"
+services:
+  db:
+    image: mysql:9.6.0
+    ports:
+      - "3306:3306"
+    env_file:
+      - .env
+    volumes:
+      - mysql_final_test:/var/lib/mysql
+      - ./api/component_keyring_file.cnf:/usr/lib64/mysql/plugin/component_keyring_file.cnf:ro
+      - ./api/mysqld.my:/usr/sbin/mysqld.my:ro
+    command: ["mysqld", "--default-table-encryption=ON"]
+    networks:
+      - security-network
+
+  etherpad:
+    image: etherpad/etherpad
+    ports:
+      - "9001:9001"
+    environment:
+      AUTHENTICATION_METHOD: "apikey"
+    volumes:
+      - ./api/APIKEY.txt:/opt/etherpad-lite/APIKEY.txt:ro
+  mail:
+    image: bytemark/smtp
+    restart: always
+    ports:
+      - "2525:25"
+    networks:
+      - security-network
+  vault:
+    image: hashicorp/vault:1.21
+    container_name: vault
+    ports:
+      - "8200:8200"
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: "myroot"
+      VAULT_ADDR: "http://0.0.0.0:8200"
+    volumes:
+      - vault_data:/vault/file
+      - ./api:/api
+    command: server -dev
+    
+  sonarqube:
+    image: sonarqube:community
+    container_name: sonarqube
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+    environment:
+      - SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true
+      - SONARQUBE_ADMIN_PASSWORD=mon_nouveau_mot_de_passe
+    networks:
+      - sonarqube-network
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+  falco:
+    image: falcosecurity/falco:latest
+    container_name: falco
+    privileged: true
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock
+      - /dev:/host/dev
+      - /proc:/host/proc:ro
+      - /boot:/host/boot:ro
+      - /lib/modules:/host/lib/modules:ro
+      - /usr:/host/usr:ro
+      - ./falco/rules.yaml:/falco/falco_rules.local.yaml:ro 
+    networks:
+      - monitoring
+
+  api:
+    build: 
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: pr_devops-api-1
+    depends_on:
+      - db
+      - vault
+    environment:
+      - VAULT_ADDR=http://vault:8200
+      - VAULT_TOKEN=myroot
+      - DB_HOST=db
+      - DB_NAME=tlc
+    networks:
+      - security-network
+      - monitoring
+
+volumes:
+  vault_data:
+  grafana_data:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:
+  vault-data:
+  mysql_final_test:
+
+networks:
+  monitoring:
+    driver: bridge
+  sonarqube-network:
+    driver: bridge
+  security-network:
+    driver: bridge
+
+
+

@@ -1,0 +1,5 @@
+- rule: Shell en amont dans le conteneur Vault
+  desc: Détecte une tentative d'ouverture de shell dans le conteneur de gestion des secrets
+  condition: container.name = "vault" and proc.name in (shell_binaries)
+  output: "Alerte : Shell détecté dans le conteneur Vault (user=%user.name container_id=%container.id)"
+  priority: CRITICAL
